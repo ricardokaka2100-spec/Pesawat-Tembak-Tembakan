@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sky Shooter</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+    
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+    
+    #game-container {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(180deg, #001a33 0%, #003d66 50%, #001a33 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    
+    @keyframes planeShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px) rotate(-2deg); }
+      75% { transform: translateX(3px) rotate(2deg); }
+    }
+    
+    @keyframes explosion {
+      0% { transform: scale(0) rotate(0deg); opacity: 1; }
+      50% { transform: scale(1.5) rotate(180deg); opacity: 0.8; }
+      100% { transform: scale(2.5) rotate(360deg); opacity: 0; }
+    }
+    
+    @keyframes cloudFloat {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    
+    @keyframes starTwinkle {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    
+    .shake {
+      animation: planeShake 0.3s ease-in-out;
+    }
+    
+    .explosion-effect {
+      animation: explosion 0.5s ease-out forwards;
+    }
+    
+    .pulse {
+      animation: pulse 2s infinite;
+    }
+    
+    .slide-up {
+      animation: slideUp 0.5s ease-out;
+    }
+    
+    /* Stars background */
+    .star {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      background: white;
+      border-radius: 50%;
+      animation: starTwinkle 3s infinite;
+    }
+    
+    /* Cloud effects */
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 50%;
+      animation: cloudFloat 30s linear infinite;
+    }
+    
+    /* Mobile controls */
+    .control-area {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 50%;
+      pointer-events: none;
+    }
+    
+    .fire-button {
+      position: absolute;
+      bottom: 30px;
+      right: 30px;
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(135deg, #ff4444, #cc0000);
+      border-radius: 50%;
+      border: 4px solid #ffaa00;
+      box-shadow: 0 0 30px rgba(255, 68, 68, 0.6);
+      pointer-events: all;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      user-select: none;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    
+    .fire-button:active {
+      transform: scale(0.9);
+      box-shadow: 0 0 50px rgba(255, 68, 68, 1);
+    }
+    
+    @media (max-width: 768px) {
+      .fire-button {
+        width: 70px;
+        height: 70px;
+        bottom: 20px;
+        right: 20px;
+        font-size: 1.5rem;
+      }
+    }
+    
+    /* Game elements */
+    .player-plane {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      transition: transform 0.1s ease-out;
+      filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.5));
+    }
+    
+    .enemy-plane {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      filter: drop-shadow(0 0 8px rgba(255, 0, 0, 0.5));
+    }
+    
+    .bullet {
+      position: absolute;
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(to top, #ffff00, #ffaa00);
+      border-radius: 2px;
+      box-shadow: 0 0 10px rgba(255, 255, 0, 0.8);
+    }
+    
+    .enemy-bullet {
+      position: absolute;
+      width: 4px;
+      height: 16px;
+      background: linear-gradient(to bottom, #ff0000, #ff6600);
+      border-radius: 2px;
+      box-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+    }
+    
+    /* UI Elements */
+    .game-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.6), transparent);
+      z-index: 100;
+      pointer-events: none;
+    }
+    
+    .hud-item {
+      color: white;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: 1.2rem;
+      text-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
+    }
+    
+    @media (max-width: 768px) {
+      .hud-item {
+        font-size: 1rem;
+      }
+    }
+    
+    .hp-bar {
+      width: 150px;
+      height: 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 2px solid #00ffff;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    
+    @media (max-width: 768px) {
+      .hp-bar {
+        width: 100px;
+        height: 16px;
+      }
+    }
+    
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #00ff00, #00ff88);
+      transition: width 0.3s ease-out;
+      box-shadow: 0 0 10px rgba(0, 255, 0, 0.8);
+    }
+    
+    .hp-fill.low {
+      background: linear-gradient(90deg, #ff0000, #ff6600);
+    }
+    
+    /* Screens */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, rgba(0, 26, 51, 0.95), rgba(0, 61, 102, 0.95));
+    }
+    
+    .screen.hidden {
+      display: none;
+    }
+    
+    .game-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 4rem;
+      font-weight: 900;
+      color: #00ffff;
+      text-shadow: 0 0 20px rgba(0, 255, 255, 0.8), 0 0 40px rgba(0, 255, 255, 0.5);
+      margin-bottom: 30px;
+      text-align: center;
+    }
+    
+    @media (max-width: 768px) {
+      .game-title {
+        font-size: 2.5rem;
+      }
+    }
+    
+    .start-button {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+      padding: 20px 50px;
+      background: linear-gradient(135deg, #ff6600, #ff0066);
+      color: white;
+      border: 4px solid #ffaa00;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 0 30px rgba(255, 102, 0, 0.6);
+      transition: all 0.3s;
+      user-select: none;
+    }
+    
+    .start-button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 50px rgba(255, 102, 0, 1);
+    }
+    
+    .start-button:active {
+      transform: scale(0.95);
+    }
+    
+    @media (max-width: 768px) {
+      .start-button {
+        font-size: 1.3rem;
+        padding: 15px 40px;
+      }
+    }
+    
+    .instructions {
+      margin-top: 30px;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.5);
+      border: 2px solid #00ffff;
+      border-radius: 15px;
+      max-width: 500px;
+    }
+    
+    .instructions p {
+      font-family: 'Orbitron', sans-serif;
+      color: #ffffff;
+      font-size: 1rem;
+      line-height: 1.8;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    
+    @media (max-width: 768px) {
+      .instructions p {
+        font-size: 0.9rem;
+      }
+    }
+    
+    .game-over-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 3.5rem;
+      font-weight: 900;
+      color: #ff4444;
+      text-shadow: 0 0 20px rgba(255, 68, 68, 0.8);
+      margin-bottom: 20px;
+    }
+    
+    @media (max-width: 768px) {
+      .game-over-title {
+        font-size: 2.5rem;
+      }
+    }
+    
+    .final-score {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      color: #ffaa00;
+      margin-bottom: 30px;
+    }
+    
+    @media (max-width: 768px) {
+      .final-score {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body class="h-full w-full">
+  <div id="game-container" class="h-full w-full"><!-- Start Screen -->
+   <div id="start-screen" class="screen">
+    <div class="text-center">
+     <div style="font-size: 5rem; margin-bottom: 20px;">
+      ✈️
+     </div>
+     <h1 id="game-title" class="game-title">SKY SHOOTER</h1>
+     <div class="instructions slide-up">
+      <p>🎮 <strong>Mobile:</strong> Sentuh layar untuk gerakkan pesawat</p>
+      <p>🔴 Tekan tombol merah untuk tembak</p>
+      <p>💻 <strong>Desktop:</strong> Gunakan mouse untuk bergerak</p>
+      <p>🎯 Kalahkan pesawat musuh dan raih skor tertinggi!</p>
+     </div><button id="start-button" class="start-button pulse">🚀 TERBANG SEKARANG</button>
+    </div>
+   </div><!-- Game Screen -->
+   <div id="game-screen" class="screen hidden"><!-- Background stars -->
+    <div id="stars-container"></div><!-- Background clouds -->
+    <div id="clouds-container"></div><!-- Game HUD -->
+    <div class="game-hud">
+     <div>
+      <div class="hud-item">
+       ⚡ SKOR: <span id="score">0</span>
+      </div>
+     </div>
+     <div>
+      <div class="hud-item" style="margin-bottom: 5px;">
+       ❤️ HP
+      </div>
+      <div class="hp-bar">
+       <div id="hp-fill" class="hp-fill" style="width: 100%;"></div>
+      </div>
+     </div>
+    </div><!-- Game area -->
+    <div id="game-area" style="position: relative; width: 100%; height: 100%;"></div><!-- Mobile fire button -->
+    <div class="fire-button" id="fire-button">
+     🔥
+    </div>
+   </div><!-- Game Over Screen -->
+   <div id="game-over-screen" class="screen hidden">
+    <div class="text-center">
+     <div style="font-size: 5rem; margin-bottom: 20px;">
+      💥
+     </div>
+     <h2 class="game-over-title">GAME OVER</h2>
+     <div class="final-score">
+      Skor Akhir: <span id="final-score">0</span>
+     </div><button id="restart-button" class="start-button pulse">🔄 MAIN LAGI</button>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: '#001a33',
+      primary_color: '#00ffff',
+      secondary_color: '#ff6600',
+      button_color: '#ff0066',
+      text_color: '#ffffff',
+      game_title: 'SKY SHOOTER',
+      start_button_text: '🚀 TERBANG SEKARANG',
+      font_family: 'Orbitron',
+      font_size: 16
+    };
+
+    let gameState = {
+      isPlaying: false,
+      score: 0,
+      playerHp: 100,
+      playerX: 50,
+      playerY: 80,
+      bullets: [],
+      enemies: [],
+      enemyBullets: [],
+      frame: 0,
+      touchX: null,
+      touchY: null,
+      mouseX: null,
+      mouseY: null
+    };
+
+    async function onConfigChange(config) {
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseSize = config.font_size || defaultConfig.font_size;
+      const baseFontStack = 'Arial, sans-serif';
+
+      document.getElementById('game-container').style.background = `linear-gradient(180deg, ${config.background_color || defaultConfig.background_color}, ${adjustBrightness(config.background_color || defaultConfig.background_color, 40)}, ${config.background_color || defaultConfig.background_color})`;
+      
+      document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('start-button').textContent = config.start_button_text || defaultConfig.start_button_text;
+      
+      document.getElementById('game-title').style.fontFamily = `${customFont}, ${baseFontStack}`;
+      document.getElementById('start-button').style.fontFamily = `${customFont}, ${baseFontStack}`;
+    }
+
+    function adjustBrightness(color, percent) {
+      const num = parseInt(color.replace('#', ''), 16);
+      const amt = Math.round(2.55 * percent);
+      const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+      const G = Math.max(0, Math.min(255, (num >> 8 & 0x00FF) + amt));
+      const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
+      return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+    }
+
+    function showScreen(screenId) {
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('game-over-screen').classList.add('hidden');
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    function createStars() {
+      const container = document.getElementById('stars-container');
+      container.innerHTML = '';
+      for (let i = 0; i < 100; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.left = `${Math.random() * 100}%`;
+        star.style.top = `${Math.random() * 100}%`;
+        star.style.animationDelay = `${Math.random() * 3}s`;
+        container.appendChild(star);
+      }
+    }
+
+    function createClouds() {
+      const container = document.getElementById('clouds-container');
+      container.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const cloud = document.createElement('div');
+        cloud.className = 'cloud';
+        cloud.style.width = `${100 + Math.random() * 100}px`;
+        cloud.style.height = `${40 + Math.random() * 40}px`;
+        cloud.style.top = `${Math.random() * 80}%`;
+        cloud.style.animationDelay = `${-Math.random() * 30}s`;
+        cloud.style.animationDuration = `${20 + Math.random() * 20}s`;
+        container.appendChild(cloud);
+      }
+    }
+
+    function startGame() {
+      gameState = {
+        isPlaying: true,
+        score: 0,
+        playerHp: 100,
+        playerX: 50,
+        playerY: 80,
+        bullets: [],
+        enemies: [],
+        enemyBullets: [],
+        frame: 0,
+        touchX: null,
+        touchY: null,
+        mouseX: null,
+        mouseY: null
+      };
+      
+      showScreen('game-screen');
+      createStars();
+      createClouds();
+      createPlayerPlane();
+      updateUI();
+      gameLoop();
+    }
+
+    function createPlayerPlane() {
+      const gameArea = document.getElementById('game-area');
+      let plane = document.getElementById('player-plane');
+      
+      if (!plane) {
+        plane = document.createElement('div');
+        plane.id = 'player-plane';
+        plane.className = 'player-plane';
+        plane.innerHTML = `
+          <svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="planeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" style="stop-color:#00ffff;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#0088ff;stop-opacity:1" />
+              </linearGradient>
+            </defs>
+            <path d="M30 5 L35 25 L50 30 L35 35 L30 55 L25 35 L10 30 L25 25 Z" fill="url(#planeGrad)" stroke="#ffffff" stroke-width="2"/>
+            <circle cx="30" cy="30" r="5" fill="#ffff00"/>
+          </svg>
+        `;
+        gameArea.appendChild(plane);
+      }
+      
+      updatePlayerPosition();
+    }
+
+    function updatePlayerPosition() {
+      const plane = document.getElementById('player-plane');
+      if (plane) {
+        plane.style.left = `${gameState.playerX}%`;
+        plane.style.top = `${gameState.playerY}%`;
+        plane.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+
+    function createEnemy() {
+      const enemy = document.createElement('div');
+      enemy.className = 'enemy-plane';
+      
+      const x = Math.random() * 90 + 5;
+      const speed = 0.3 + Math.random() * 0.5;
+      
+      enemy.innerHTML = `
+        <svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="enemyGrad${Date.now()}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" style="stop-color:#ff4444;stop-opacity:1" />
+              <stop offset="100%" style="stop-color:#aa0000;stop-opacity:1" />
+            </linearGradient>
+          </defs>
+          <path d="M25 45 L20 25 L5 20 L20 15 L25 -5 L30 15 L45 20 L30 25 Z" fill="url(#enemyGrad${Date.now()})" stroke="#ffffff" stroke-width="2"/>
+          <circle cx="25" cy="25" r="4" fill="#ffff00"/>
+        </svg>
+      `;
+      
+      enemy.style.left = `${x}%`;
+      enemy.style.top = '-5%';
+      
+      document.getElementById('game-area').appendChild(enemy);
+      
+      gameState.enemies.push({
+        element: enemy,
+        x: x,
+        y: -5,
+        speed: speed,
+        lastShot: 0
+      });
+    }
+
+    function createBullet() {
+      const bullet = document.createElement('div');
+      bullet.className = 'bullet';
+      bullet.style.left = `${gameState.playerX}%`;
+      bullet.style.top = `${gameState.playerY - 5}%`;
+      
+      document.getElementById('game-area').appendChild(bullet);
+      gameState.bullets.push({ element: bullet, x: gameState.playerX, y: gameState.playerY - 5 });
+    }
+
+    function createEnemyBullet(enemy) {
+      const bullet = document.createElement('div');
+      bullet.className = 'enemy-bullet';
+      bullet.style.left = `${enemy.x}%`;
+      bullet.style.top = `${enemy.y + 5}%`;
+      
+      document.getElementById('game-area').appendChild(bullet);
+      gameState.enemyBullets.push({ element: bullet, x: enemy.x, y: enemy.y + 5 });
+    }
+
+    function createExplosion(x, y) {
+      const explosion = document.createElement('div');
+      explosion.style.position = 'absolute';
+      explosion.style.left = `${x}%`;
+      explosion.style.top = `${y}%`;
+      explosion.style.transform = 'translate(-50%, -50%)';
+      explosion.style.fontSize = '3rem';
+      explosion.className = 'explosion-effect';
+      explosion.textContent = '💥';
+      
+      document.getElementById('game-area').appendChild(explosion);
+      setTimeout(() => explosion.remove(), 500);
+    }
+
+    function updateUI() {
+      document.getElementById('score').textContent = gameState.score;
+      document.getElementById('player-hp').textContent = gameState.playerHp;
+      
+      const hpFill = document.getElementById('hp-fill');
+      hpFill.style.width = `${gameState.playerHp}%`;
+      
+      if (gameState.playerHp < 30) {
+        hpFill.classList.add('low');
+      } else {
+        hpFill.classList.remove('low');
+      }
+    }
+
+    function checkCollisions() {
+      const playerPlane = document.getElementById('player-plane');
+      if (!playerPlane) return;
+      const playerRect = playerPlane.getBoundingClientRect();
+      
+      // Check player bullets vs enemies
+      gameState.bullets = gameState.bullets.filter(bullet => {
+        bullet.y -= 2;
+        bullet.element.style.top = `${bullet.y}%`;
+        
+        if (bullet.y < -5) {
+          bullet.element.remove();
+          return false;
+        }
+        
+        const bulletRect = bullet.element.getBoundingClientRect();
+        let hit = false;
+        
+        gameState.enemies = gameState.enemies.filter(enemy => {
+          const enemyRect = enemy.element.getBoundingClientRect();
+          
+          if (bulletRect.left < enemyRect.right &&
+              bulletRect.right > enemyRect.left &&
+              bulletRect.top < enemyRect.bottom &&
+              bulletRect.bottom > enemyRect.top) {
+            
+            createExplosion(enemy.x, enemy.y);
+            gameState.score += 10;
+            updateUI();
+            
+            enemy.element.remove();
+            hit = true;
+            return false;
+          }
+          return true;
+        });
+        
+        if (hit) {
+          bullet.element.remove();
+          return false;
+        }
+        
+        return true;
+      });
+      
+      // Check enemy bullets vs player
+      gameState.enemyBullets = gameState.enemyBullets.filter(bullet => {
+        bullet.y += 1.5;
+        bullet.element.style.top = `${bullet.y}%`;
+        
+        if (bullet.y > 105) {
+          bullet.element.remove();
+          return false;
+        }
+        
+        const bulletRect = bullet.element.getBoundingClientRect();
+        
+        if (bulletRect.left < playerRect.right &&
+            bulletRect.right > playerRect.left &&
+            bulletRect.top < playerRect.bottom &&
+            bulletRect.bottom > playerRect.top) {
+          
+          gameState.playerHp = Math.max(0, gameState.playerHp - 10);
+          updateUI();
+          
+          playerPlane.classList.add('shake');
+          setTimeout(() => playerPlane.classList.remove('shake'), 300);
+          
+          bullet.element.remove();
+          
+          if (gameState.playerHp <= 0) {
+            endGame();
+          }
+          
+          return false;
+        }
+        
+        return true;
+      });
+      
+      // Check enemies vs player
+      gameState.enemies = gameState.enemies.filter(enemy => {
+        const enemyRect = enemy.element.getBoundingClientRect();
+        
+        if (enemyRect.left < playerRect.right &&
+            enemyRect.right > playerRect.left &&
+            enemyRect.top < playerRect.bottom &&
+            enemyRect.bottom > playerRect.top) {
+          
+          createExplosion(enemy.x, enemy.y);
+          gameState.playerHp = Math.max(0, gameState.playerHp - 20);
+          updateUI();
+          
+          playerPlane.classList.add('shake');
+          setTimeout(() => playerPlane.classList.remove('shake'), 300);
+          
+          enemy.element.remove();
+          
+          if (gameState.playerHp <= 0) {
+            endGame();
+          }
+          
+          return false;
+        }
+        
+        return true;
+      });
+    }
+
+    function updateEnemies() {
+      gameState.enemies = gameState.enemies.filter(enemy => {
+        enemy.y += enemy.speed;
+        enemy.element.style.top = `${enemy.y}%`;
+        
+        // Enemy shooting
+        if (gameState.frame - enemy.lastShot > 120 && Math.random() < 0.02) {
+          createEnemyBullet(enemy);
+          enemy.lastShot = gameState.frame;
+        }
+        
+        if (enemy.y > 105) {
+          enemy.element.remove();
+          return false;
+        }
+        
+        return true;
+      });
+    }
+
+    function updatePlayerMovement() {
+      const gameArea = document.getElementById('game-area');
+      const rect = gameArea.getBoundingClientRect();
+      
+      let targetX, targetY;
+      
+      if (gameState.touchX !== null && gameState.touchY !== null) {
+        targetX = ((gameState.touchX - rect.left) / rect.width) * 100;
+        targetY = ((gameState.touchY - rect.top) / rect.height) * 100;
+      } else if (gameState.mouseX !== null && gameState.mouseY !== null) {
+        targetX = ((gameState.mouseX - rect.left) / rect.width) * 100;
+        targetY = ((gameState.mouseY - rect.top) / rect.height) * 100;
+      } else {
+        return;
+      }
+      
+      // Smooth movement
+      const smoothness = 0.15;
+      gameState.playerX += (targetX - gameState.playerX) * smoothness;
+      gameState.playerY += (targetY - gameState.playerY) * smoothness;
+      
+      // Clamp position
+      gameState.playerX = Math.max(5, Math.min(95, gameState.playerX));
+      gameState.playerY = Math.max(5, Math.min(95, gameState.playerY));
+      
+      updatePlayerPosition();
+    }
+
+    function endGame() {
+      gameState.isPlaying = false;
+      document.getElementById('final-score').textContent = gameState.score;
+      
+      // Clean up
+      gameState.bullets.forEach(b => b.element.remove());
+      gameState.enemies.forEach(e => e.element.remove());
+      gameState.enemyBullets.forEach(b => b.element.remove());
+      
+      const playerPlane = document.getElementById('player-plane');
+      if (playerPlane) playerPlane.remove();
+      
+      setTimeout(() => showScreen('game-over-screen'), 1000);
+    }
+
+    function gameLoop() {
+      if (!gameState.isPlaying) return;
+      
+      gameState.frame++;
+      
+      // Spawn enemies
+      if (gameState.frame % 90 === 0) {
+        createEnemy();
+      }
+      
+      // Auto shoot
+      if (gameState.frame % 15 === 0) {
+        createBullet();
+      }
+      
+      updatePlayerMovement();
+      updateEnemies();
+      checkCollisions();
+      
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Touch controls
+    const gameArea = document.getElementById('game-area');
+    
+    gameArea.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      gameState.touchX = touch.clientX;
+      gameState.touchY = touch.clientY;
+    });
+    
+    gameArea.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const touch = e.touches[0];
+      gameState.touchX = touch.clientX;
+      gameState.touchY = touch.clientY;
+    });
+    
+    gameArea.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      if (e.touches.length === 0) {
+        gameState.touchX = null;
+        gameState.touchY = null;
+      }
+    });
+    
+    // Mouse controls
+    gameArea.addEventListener('mousemove', (e) => {
+      gameState.mouseX = e.clientX;
+      gameState.mouseY = e.clientY;
+    });
+    
+    gameArea.addEventListener('mouseleave', () => {
+      gameState.mouseX = null;
+      gameState.mouseY = null;
+    });
+    
+    // Fire button
+    const fireButton = document.getElementById('fire-button');
+    fireButton.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (gameState.isPlaying) createBullet();
+    });
+    
+    fireButton.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (gameState.isPlaying) createBullet();
+    });
+    
+    // Start button
+    document.getElementById('start-button').addEventListener('click', (e) => {
+      e.preventDefault();
+      startGame();
+    });
+    
+    // Restart button
+    document.getElementById('restart-button').addEventListener('click', (e) => {
+      e.preventDefault();
+      startGame();
+    });
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (value) => {
+                config.primary_color = value;
+                window.elementSdk.setConfig({ primary_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_color || defaultConfig.secondary_color,
+              set: (value) => {
+                config.secondary_color = value;
+                window.elementSdk.setConfig({ secondary_color: value });
+              }
+            },
+            {
+              get: () => config.button_color || defaultConfig.button_color,
+              set: (value) => {
+                config.button_color = value;
+                window.elementSdk.setConfig({ button_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['game_title', config.game_title || defaultConfig.game_title],
+          ['start_button_text', config.start_button_text || defaultConfig.start_button_text]
+        ])
+      });
+    }
+
+    onConfigChange(defaultConfig);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c572864461414a6',t:'MTc2OTY3MzIyNy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
